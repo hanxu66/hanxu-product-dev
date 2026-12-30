@@ -50,16 +50,20 @@ def current(job):
     manifest = read(Path(job["manifest"]["path"]))
     require(job["build"] == manifest["candidate"], "构建与清单不符")
     verify(manifest)
+    for item in job.get("focus_evidence", []):
+        require(asset(item["path"]) == item, "局部自测原件变化")
 
 
-def identity(project, build, request=None):
+def identity(project, build, request=None, focus=None):
     parts = [project, build] + ([request] if request else [])
+    if focus:
+        parts.append({"focus":focus})
     return hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode()).hexdigest()[:24]
 
 
 def job_at(folder):
     item = read(folder / "job.json")
-    require(folder.name == item["key"] == identity(item["project"], item["build"], item.get("new_request")), "轮次与项目或构建不一致")
+    require(folder.name == item["key"] == identity(item["project"], item["build"], item.get("new_request"), item.get("focus")), "轮次与项目或构建不一致")
     return item
 
 
@@ -152,6 +156,15 @@ def reserve(root, folder, job, a):
             if prior["project"] != job["project"]:
                 continue
             require((file.parent / "ack.json").is_file(), "本项目有未核收轮次，先恢复 " + prior["key"])
+            if not job.get("focus") and prior.get("focus"):
+                # A reviewer artifact is not developer self-test evidence, even if renamed.
+                result = read(file.parent / "result.json")
+                restricted = [prior["selftest"], *result["files"]]
+                restricted.extend(asset(file.parent / name) for name in
+                                  ("job.json","thread.json","result.json","ack.json"))
+                require(all(job["selftest"]["sha256"] != x["sha256"] and
+                            job["selftest"]["path"] != x["path"] for x in restricted),
+                        "局部交接或报告不能用作完整自测凭据")
             review = reviewer_at(file.parent, prior)
             require(read(file.parent / "ack.json") == dict(key=prior["key"], developer=prior["developer"],
                     result=asset(file.parent / "result.json")), "旧轮次收据不符")
@@ -186,11 +199,38 @@ def run(a, me):
         require(bool(a.project.strip()), "缺项目名")
         request = getattr(a, "new_thread_request", None)
         require(request is None or request.strip(), "新建对话须有本人明确要求的来源")
-        key = identity(a.project, m["candidate"], request)
+        ids = getattr(a, "focus", None)
+        if ids is not None:
+            require(ids and all(isinstance(i,str) and i.strip() and i.strip()==i for i in ids), "局部编号无效")
+        focus = sorted(set(ids or []))
+        key = identity(a.project, m["candidate"], request, focus)
         directory = root / key
         job = dict(project=a.project, build=m["candidate"], key=key, developer=me,
                    manifest=asset(a.manifest), brief=asset(a.brief), selftest=asset(a.selftest),
                    previous=a.previous, stage=a.stage)
+        if focus:
+            proof = read(a.selftest)
+            require(proof.get("candidate")==job["build"] and isinstance(proof.get("passed"),list)
+                    and sorted(proof["passed"])==focus, "自测范围或构建不匹配")
+            require(isinstance(proof.get("remaining"),list) and proof["remaining"] and
+                    all(isinstance(x,str) and x.strip() and x not in focus for x in proof["remaining"]),
+                    "请分清剩余范围，全部就绪改送整验")
+            evidence = proof.get("evidence")
+            require(isinstance(evidence,list) and evidence and
+                    all(Path(x).is_absolute() and Path(x).is_file() for x in evidence), "缺局部自测原件")
+            job.update(focus=focus, focus_evidence=[asset(x) for x in evidence])
+        else:
+            try:
+                proof = read(a.selftest)
+            except (ValueError, UnicodeError):
+                proof = None
+            if isinstance(proof,dict):
+                require(not (proof.get("remaining") or proof.get("focus") or
+                             proof.get("scope") in ("focused","partial") or
+                             proof.get("outcome") in ("focused","failed","blocked") or
+                             proof.get("product_accepted") is False or
+                             proof.get("candidate",job["build"]) != job["build"]),
+                        "局部、未通过或不同构建的凭据不可用于整验")
         if request:
             job["new_request"] = request
         current(job)
@@ -217,6 +257,7 @@ def run(a, me):
     require(owner or me == reviewer, "对话不匹配")
     if a.action == "finish":
         require(me == reviewer and not owner, "仅绑定的独立验收对话可交卷")
+        require(not job.get("focus") or a.outcome != "passed", "局部结果不能放行整体")
         if a.outcome != "blocked":
             current(job)
         files = [asset(a.report)]
@@ -266,6 +307,7 @@ if __name__ == "__main__":
             for name in ("manifest","brief","selftest"):
                 p.add_argument("--"+name, type=Path, required=True)
             p.add_argument("--selftest-passed",action="store_true")
+            p.add_argument("--focus", action="append", help="已通过自测的局部编号，可多次指定。整验省略")
             p.add_argument("--stop",action="store_true")
             p.add_argument("--previous")
             p.add_argument("--major", help="项目确认的主版本，构建名不含版本时请显式传入")

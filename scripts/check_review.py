@@ -17,6 +17,7 @@ def load(path):
 
 def evaluate(folder):
     job = load(folder / "job.json")
+    need(not job.get("focus"), "局部验收不能放行整体")
     ticket = load(folder / "thread.json")
     key, build = job["key"], job["build"]
     who = os.environ.get("CODEX_THREAD_ID")

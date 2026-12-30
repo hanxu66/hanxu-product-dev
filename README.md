@@ -1,20 +1,39 @@
 # 产品研发助手 · 软件与网站
 
-用户版 1.0.1 · 2026-12-30 · 面向 Codex
+用户版 1.1.0 · 2026-12-30 · 面向 Codex
 
 把一句产品想法做成能亲自试用的原型。你可以先看流程、点页面、提修改意见，满意后再决定要不要开发。已有软件也可以直接交给它接手、修复或测试。
 
-[下载 ZIP 安装包](https://github.com/hanxu66/hanxu-product-dev/releases/download/v1.0.1/hanxu-product-dev-v1.0.1.zip) · [查看版本与校验文件](https://github.com/hanxu66/hanxu-product-dev/releases/tag/v1.0.1) · [GitHub 仓库](https://github.com/hanxu66/hanxu-product-dev)
+[下载 ZIP 安装包](https://github.com/hanxu66/hanxu-product-dev/releases/download/v1.1.0/hanxu-product-dev-v1.1.0.zip) · [查看版本与校验文件](https://github.com/hanxu66/hanxu-product-dev/releases/tag/v1.1.0) · [GitHub 仓库](https://github.com/hanxu66/hanxu-product-dev)
 
 ## 第一次使用
 
-1. 解压并保留整个 `hanxu-product-dev` 文件夹。把它放到项目根目录的 `.agents/skills/` 下，确认文件层级是 `.agents/skills/hanxu-product-dev/SKILL.md`。同名旧版先备份到技能目录之外。参见 [Codex 技能安装位置](https://learn.chatgpt.com/docs/build-skills)。
-2. 在 Codex 打开这个项目，新开对话，输入下面的话。若没找到技能，核对是否多套了一层目录，重启 Codex，或让它直接读取该目录的 SKILL.md 按其中说明执行。
-3. 打开返回的体验入口，按自己的习惯操作。告诉它“哪里不方便”和“想改成什么”。确认版本和实现范围后再进入正式开发。
+**安装**　把下载的 ZIP 放进一个项目文件夹，先不用解压。用 Codex 打开这个文件夹，发送下面这句。
 
-> $hanxu-product-dev 我想给社区活动做个装箱清单。同名同单位合并，能撤销修改，能导出 CSV。先让我试原型，不要发布。
+```text
+请将项目内 hanxu-product-dev-v1.1.0.zip 完整安装到本项目 .agents/skills/，同名先停。核对版本，原样给我 README 的首次试用指令。
+```
 
-[完整试用例子和正确结果](assets/example.md) · [可复制的项目记录](assets/project.md)
+如果系统提示写入技能目录需要你确认，先核对目标是当前项目。没有写入权限时，解压 ZIP 并把整个 `hanxu-product-dev` 文件夹放入项目的 `.agents/skills/`。Mac 访达可按 ⌘⇧. 显示隐藏目录。确认文件位置是 `.agents/skills/hanxu-product-dev/SKILL.md`。升级请先把旧目录移到技能目录之外备份，再安装。保留项目记录和以前的验收材料。
+
+**第一次试用**　在同一个项目新开对话，复制下面这句。若没识别到技能，重启 Codex，或让它读取上述路径的 SKILL.md 并按说明执行。换项目需要另装。
+
+```text
+$hanxu-product-dev 做一个离线装箱清单，初始纸杯 2 包、3 包、4 个。同名同单位合并，只收正整数，能改数量、撤销、重开和导出 CSV。先试原型，不发布。
+```
+
+应看到纸杯 **5 包和 4 个** 两行。把 4 个改成 6 个，撤销、重开后再导出，检查仍是 4 个。此时先看原型。确认后可以说“我确认这个版本，授权做本地单机版，保留原型，做好自测和独立验收，不上线。”
+
+[完整试用和正确结果](assets/example.md) · [可复制的项目记录](assets/project.md)
+
+## 独立验收怎么做
+
+开发对话先自测。支持独立对话且权限允许时，它会发起验收、等待结果并核收。只做完一部分时先验可用部分，最后仍要重验整体。发现问题应说明如何复现。
+
+如果出现“需要手动转交”，**同一个项目内只需转两句话**。复制助手给出的含本轮文件路径的原话即可。
+
+1. 在未参与开发的新对话发送第一句。复验用上一次的验收对话。它会看交接单，独立测试并保存报告。
+2. 把验收方给出的第二句发回原开发对话。它会核对版本和原始证据，告诉你能用到哪一步。报告未到、验收失败或验证不完整时，不会自动算通过。
 
 ## 哪些事适合交给它
 
@@ -63,6 +82,7 @@
 
 ## 版本与分发
 
-- 1.0.1 为首个公开下载版，补充正式下载和校验入口。请从 Release 的 Assets 选择 `hanxu-product-dev-v1.0.1.zip`，同页的 `hanxu-product-dev-SHA256SUMS.txt` 供核对文件。
-- 1.0.0 将规划、原型、开发、测试和独立验收整合为一个入口。两个版本的执行方法和工具相同。
+- 1.1.0 增加一句话安装、分范围独立验收、手动交接指引和 CSV 原值回读检查。请从 Release 的 Assets 选择 `hanxu-product-dev-v1.1.0.zip`，同页的 `hanxu-product-dev-SHA256SUMS.txt` 供核对文件。
+- 1.0.1 为首个公开下载版，补充正式下载和校验入口。
+- 1.0.0 将规划、原型、开发、测试和独立验收整合为一个入口。
 - 本包供下载使用，暂未指定开源许可证。未附外部插件、第三方项目源码或个人资料。
