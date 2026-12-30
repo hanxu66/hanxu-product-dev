@@ -65,7 +65,7 @@ def main():
     else:
         if not path.is_file() or path.is_symlink():
             raise ValueError("清单不可读")
-        data = json.loads(path.read_text(encoding='utf-8'))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
         verify(data)
     print(data['standard'],data['candidate'],"所列文件一致。未判断授权、实际启动版本或验收结果。")
     print("清单 SHA256",fingerprint(path)['sha256'])

@@ -12,7 +12,7 @@ def need(ok, message):
 
 
 def load(path):
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
 def evaluate(folder):
@@ -28,7 +28,23 @@ def evaluate(folder):
     manifest = load(Path(job["manifest"]["path"]))
     verify(manifest)
     need(build == manifest["candidate"], "版本不符")
-    plan = load(Path(job["brief"]["path"]))
+    return check_files(folder, key, build, load(Path(job["brief"]["path"])))
+
+
+def files_only(folder):
+    """For hosts without a trusted thread ID. Never issue machine receipts."""
+    manifest = load(folder / "manifest.json")
+    verify(manifest)
+    plan = load(folder / "brief.json")
+    need(plan["key"] == folder.name, "交接单不属于本轮")
+    result = check_files(folder, folder.name, manifest["candidate"], plan)
+    return dict(key=result["key"], build=result["build"],
+                report=result["report"], cases=result["cases"], evidence=result["evidence"],
+                manifest=fingerprint(folder / "manifest.json"), brief=fingerprint(folder / "brief.json"),
+                identity_verified=False, files_consistent=True)
+
+
+def check_files(folder, key, build, plan):
     required = plan["required"]
     need(plan["build"] == build and plan["scope"] == "full" and
          isinstance(required, list) and required and
@@ -51,18 +67,39 @@ def evaluate(folder):
              and path.stat().st_size, "证据必须是本轮 proof 内非空的普通文件")
         proof.append(fingerprint(path))
     report = folder / "report.md"
-    text = report.read_text(encoding="utf-8")
-    need(key in text and build in text, "报告缺轮次或版本")
+    text = report.read_text(encoding="utf-8-sig")
+    header = text.partition("\n")[0].strip()
+    need(header == f"{key} {build}", "报告首行须为本轮标识、单个空格、构建号")
     return dict(key=key, build=build, gate="passed", product_accepted=True,
                 report=fingerprint(report), cases=fingerprint(source), evidence=proof)
+
+
+def verify_pass(folder, job, files):
+    """Read back the same round before submission and acknowledgement."""
+    report, machine, gate = [folder / n for n in ("report.md", "machine.json", "gate.json")]
+    need(files == list(map(fingerprint, (report, machine, gate))), "提交的报告或检查文件与本轮不符")
+    need(load(gate) == dict(key=job["key"], build=job["build"], gate="passed",
+                            product_accepted=True, machine=files[1]), "门禁不属于本轮")
+    expected = check_files(folder, job["key"], job["build"], load(Path(job["brief"]["path"])))
+    need(expected == load(machine), "报告、用例或原始证据已变化")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--files-only", action="store_true", help="仅核对证据，不签发验收或身份凭据")
+    parser.add_argument("--compare", type=Path, help="与验收方发回的文件摘要清单比较，仅与 --files-only 一起用")
     args = parser.parse_args()
+    if args.compare and not args.files_only:
+        parser.error("--compare requires --files-only")
     root = args.folder.resolve()
     try:
+        if args.files_only:
+            summary = files_only(root)
+            if args.compare:
+                need(summary == load(args.compare), "与验收方发回的清单、报告或证据不一致")
+            print(json.dumps(summary, ensure_ascii=True))
+            raise SystemExit(0)
         machine = root / "machine.json"
         gate = root / "gate.json"
         data = evaluate(root)

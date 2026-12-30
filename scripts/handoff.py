@@ -1,6 +1,6 @@
-"""Durable handoff for the personal software workflow. The host performs thread operations."""
+"""Durable handoff for the project. The host performs thread operations."""
 import argparse
-import fcntl
+from platform_io import exclusive_lock, publish_once
 import re
 import hashlib
 import json
@@ -17,7 +17,7 @@ def require(ok, reason):
 
 
 def read(path):
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
 def once(path, data):
@@ -29,7 +29,7 @@ def once(path, data):
         os.fsync(f.fileno())
     try:
         try:
-            os.link(f.name, path)
+            publish_once(f.name, path)
             return True
         except FileExistsError:
             require(read(path) == data, "已有不同记录，核对原轮次")
@@ -122,6 +122,9 @@ def get_result(folder, job):
     verify_round_files(folder, job, result["files"])
     for file in result["files"]:
         require(asset(file["path"]) == file, "结果文件变化")
+    if result["outcome"] == "passed":
+        from check_review import verify_pass
+        verify_pass(folder, job, result["files"])
     return result
 
 
@@ -139,8 +142,7 @@ def major(build, explicit=None):
 
 def reserve(root, folder, job, a):
     root.mkdir(parents=True, exist_ok=True)
-    with (root / ".handoff.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with exclusive_lock(root / ".handoff.lock"):
         label = major(job["build"], getattr(a, "major", None))
         initial = getattr(a, "existing_reviewer", None)
         if (folder / "job.json").exists():
@@ -273,6 +275,9 @@ def run(a, me):
                 data = read(p)
                 require(data.get("gate") == "passed" and data.get("product_accepted") is True,
                         "门禁未放行")
+        if a.outcome == "passed":
+            from check_review import verify_pass
+            verify_pass(root, job, files)
         once(root / "result.json", dict(key=key, reviewer=me, outcome=a.outcome, files=files))
     info = dict(**job, reviewer=reviewer)
     if not (root / "result.json").exists():
@@ -323,6 +328,6 @@ if __name__ == "__main__":
             p.add_argument("--machine", type=Path)
             p.add_argument("--gate", type=Path)
     try:
-        print(json.dumps(run(cli.parse_args(),os.environ.get("CODEX_THREAD_ID")), ensure_ascii=False))
+        print(json.dumps(run(cli.parse_args(),os.environ.get("CODEX_THREAD_ID")), ensure_ascii=True))
     except (ValueError, KeyError, OSError, TypeError, AttributeError) as e:
         sys.exit("交接未推进 " + str(e))
