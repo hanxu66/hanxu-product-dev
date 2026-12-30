@@ -1,0 +1,4 @@
+interface:
+  display_name: "产品研发助手 · 软件与网站"
+  short_description: "把产品想法做成可操作的原型，确认后开发、自测并交给独立对话验收"
+  default_prompt: "使用 $hanxu-product-dev 帮我规划一个软件，先做出能试用的原型，等我确认后再写正式代码。"
